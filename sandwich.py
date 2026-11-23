@@ -69,6 +69,48 @@ class Pool:
         new_price = (self.reserve_b + amount_b) / (self.reserve_a - out)
         return (new_price - self.spot_price()) / self.spot_price()
 
+    def victim_slippage(self, victim_in, attacker_in=0):
+        """Relative execution-price markup a victim pays on a buy of
+        ``victim_in`` token B, versus the pre-trade spot price, after an
+        optional frontrun buy of ``attacker_in``. The pool is not modified.
+
+        The markup has two parts: the victim's own price impact, plus the
+        extra push from the attacker's frontrun. It is the number a wallet
+        compares against its slippage tolerance before signing.
+
+        >>> pool = Pool(Fraction(100), Fraction(200_000))
+        >>> pool.victim_slippage(Fraction(10_000))
+        Fraction(1057, 19940)
+        >>> pool.victim_slippage(Fraction(10_000), Fraction(5_000))
+        Fraction(83712509, 797600000)
+        >>> pool.victim_slippage(Fraction(10_000), Fraction(5_000)) > \\
+        ...     pool.victim_slippage(Fraction(10_000))
+        True
+        >>> pool.victim_slippage(Fraction(0))
+        Traceback (most recent call last):
+        ...
+        ValueError: victim buy must be positive
+        >>> pool.victim_slippage(Fraction(10_000), Fraction(-1))
+        Traceback (most recent call last):
+        ...
+        ValueError: frontrun amount must be non-negative
+        >>> pool.reserve_a  # unchanged
+        Fraction(100, 1)
+        """
+        victim_in = Fraction(victim_in)
+        attacker_in = Fraction(attacker_in)
+        if victim_in <= 0:
+            raise ValueError("victim buy must be positive")
+        if attacker_in < 0:
+            raise ValueError("frontrun amount must be non-negative")
+        sim = self.copy()
+        spot = sim.spot_price()
+        if attacker_in:
+            sim.buy(attacker_in)
+        received = sim.buy(victim_in)
+        exec_price = victim_in / received
+        return (exec_price - spot) / spot
+
     def copy(self):
         """An independent pool with the same reserves."""
         return Pool(self.reserve_a, self.reserve_b)
