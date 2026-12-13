@@ -21,6 +21,7 @@ __all__ = [
     "sandwich",
     "optimal_frontrun",
     "max_victim_buy",
+    "breakeven_gas",
 ]
 
 FEE_NUM = 997          # 0.3% fee: 997/1000 of the input reaches the pool
@@ -307,6 +308,30 @@ def max_victim_buy(pool, max_slippage_bps, attacker_in=0):
         else:
             hi = mid
     return lo
+
+
+
+def breakeven_gas(pool, victim_in, attacker_in):
+    """Most gas (in token B) the attacker can pay and still break even.
+
+    It is the gross round-trip gain before gas: proceeds from the backrun
+    minus the frontrun spend. A negative value means the sandwich loses
+    money even with free gas, so no gas price can save it.
+
+    >>> pool = Pool(Fraction(100), Fraction(200_000))
+    >>> be = breakeven_gas(pool, Fraction(10_000), Fraction(5_000))
+    >>> be > 0
+    True
+    >>> sandwich(pool, Fraction(10_000), Fraction(5_000),
+    ...          gas_cost=be)["attacker_profit"]
+    Fraction(0, 1)
+    >>> sandwich(pool, Fraction(10_000), Fraction(5_000),
+    ...          gas_cost=be + 1)["attacker_profit"]
+    Fraction(-1, 1)
+    >>> breakeven_gas(pool, Fraction(100), Fraction(50_000)) < 0
+    True
+    """
+    return sandwich(pool, victim_in, attacker_in, gas_cost=0)["attacker_profit"]
 
 
 def _demo():
