@@ -334,6 +334,39 @@ def breakeven_gas(pool, victim_in, attacker_in):
     return sandwich(pool, victim_in, attacker_in, gas_cost=0)["attacker_profit"]
 
 
+def victim_loss(pool, victim_in, attacker_in):
+    """Token A the victim loses to the sandwich vs. trading unattacked.
+
+    It is the fair fill (the victim's buy against the untouched pool)
+    minus what the victim actually receives after the frontrun. With no
+    frontrun the loss is exactly zero; a bigger frontrun always costs the
+    victim more, even when it is too big to profit the attacker.
+
+    >>> pool = Pool(Fraction(100), Fraction(200_000))
+    >>> victim_loss(pool, Fraction(10_000), Fraction(0))
+    Fraction(0, 1)
+    >>> loss = victim_loss(pool, Fraction(10_000), Fraction(5_000))
+    >>> loss > 0
+    True
+    >>> fair = get_amount_out(Fraction(10_000), Fraction(200_000),
+    ...                       Fraction(100))
+    >>> got = sandwich(pool, Fraction(10_000),
+    ...                Fraction(5_000))["victim_received"]
+    >>> loss == fair - got
+    True
+    >>> (victim_loss(pool, Fraction(10_000), Fraction(20_000))
+    ...  > loss)
+    True
+    """
+    victim_in = Fraction(victim_in)
+    attacker_in = Fraction(attacker_in)
+    if attacker_in == 0:
+        return Fraction(0)
+    fair = get_amount_out(victim_in, pool.reserve_b, pool.reserve_a)
+    got = sandwich(pool, victim_in, attacker_in)["victim_received"]
+    return fair - got
+
+
 def _demo():
     pool = Pool(Fraction(100), Fraction(200_000))  # 100 ETH / 200k USDC
     victim_in = Fraction(10_000)                    # victim buys 10k USDC of ETH
